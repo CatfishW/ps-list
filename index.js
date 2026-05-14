@@ -116,6 +116,40 @@ const parseIntegerOrUndefined = fieldValue => {
 	return Number.isNaN(parsedValue) ? undefined : parsedValue;
 };
 
+const getArgumentsFromCommand = (command, resolvedExecutablePath) => {
+	if (!command) {
+		return '';
+	}
+
+	if (!resolvedExecutablePath) {
+		const firstWhitespaceIndex = command.search(/\s/);
+		if (firstWhitespaceIndex === -1) {
+			return '';
+		}
+
+		return command.slice(firstWhitespaceIndex).trimStart();
+	}
+
+	if (command.startsWith(`"${resolvedExecutablePath}"`)) {
+		return command.slice(resolvedExecutablePath.length + 2).trimStart();
+	}
+
+	if (command.startsWith(`${resolvedExecutablePath} `)) {
+		return command.slice(resolvedExecutablePath.length + 1);
+	}
+
+	if (command === resolvedExecutablePath) {
+		return '';
+	}
+
+	const firstWhitespaceIndex = command.search(/\s/);
+	if (firstWhitespaceIndex === -1) {
+		return '';
+	}
+
+	return command.slice(firstWhitespaceIndex).trimStart();
+};
+
 // Unified field parser
 const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memoryUsage, commandName, startTimeString, command}) => {
 	// Parse numeric fields with proper defaults
@@ -127,6 +161,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 
 	// Resolve executable path from command line
 	const resolvedExecutablePath = resolveExecutablePath(process.platform, parsedProcessId, command);
+	const commandArguments = getArgumentsFromCommand(command, resolvedExecutablePath);
 
 	// Derive process name: prefer basename of path, fallback to command name
 	const derivedProcessName = resolvedExecutablePath ? path.basename(resolvedExecutablePath) : (commandName || '');
@@ -141,6 +176,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 		path: resolvedExecutablePath,
 		startTime: makeStartTime(startTimeString),
 		cmd: command || '',
+		args: commandArguments,
 	};
 };
 

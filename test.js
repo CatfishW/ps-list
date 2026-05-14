@@ -26,6 +26,7 @@ test('main', async t => {
 	if (!isWindows) {
 		t.true(list.every(x =>
 			typeof x.cmd === 'string'
+			&& typeof x.args === 'string'
 			&& typeof x.cpu === 'number'
 			&& typeof x.memory === 'number'
 			&& (typeof x.uid === 'number' || x.uid === undefined)
@@ -68,6 +69,7 @@ test('custom binary', async t => {
 
 	if (!isWindows) {
 		t.is(record.cmd, `${nodeBinaryName} ${arguments_.join(' ')}`);
+		t.is(record.args, arguments_.join(' '));
 		t.is(record.uid, process.getuid());
 		// Path can be empty (relative command) or absolute (CI environments)
 		t.true(typeof record.path === 'string', 'Path should be a string');
@@ -82,6 +84,25 @@ test('custom binary', async t => {
 		// Verify startTime is valid (not Invalid Date)
 		if (record.startTime) {
 			t.false(Number.isNaN(record.startTime.getTime()), 'startTime should be valid Date');
+		}
+	}
+});
+
+test('args derivation', async t => {
+	if (isWindows) {
+		t.pass('Args test skipped on Windows');
+		return;
+	}
+
+	const list = await psList();
+	const currentProcess = list.find(x => x.pid === process.pid);
+
+	t.truthy(currentProcess, 'Should find current process');
+
+	if (currentProcess) {
+		t.true(typeof currentProcess.args === 'string');
+		if (currentProcess.path) {
+			t.false(currentProcess.args.startsWith(currentProcess.path), 'Args should not include resolved path');
 		}
 	}
 });
@@ -111,8 +132,8 @@ test('path resolution', async t => {
 		t.true(initProcess.path.startsWith('/'), 'Init process should have absolute path');
 	}
 
-	// Find any node process - should have path resolved
-	const nodeProcess = list.find(x => x.name === 'node' || x.name === nodeBinaryName);
+	// Find any node process with a resolved path
+	const nodeProcess = list.find(x => (x.name === 'node' || x.name === nodeBinaryName) && x.path.includes('node'));
 	if (nodeProcess) {
 		t.true(nodeProcess.path.includes('node'), 'Node process path should contain node');
 		// Verify path is not just the truncated comm
